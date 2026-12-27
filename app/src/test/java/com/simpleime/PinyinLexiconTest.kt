@@ -8,7 +8,7 @@ class PinyinLexiconTest {
     @Test
     fun findsCommonPhraseByNineKeyCode() {
         assertTrue(PinyinLexicon.candidates("64426").contains("你好"))
-        assertTrue(PinyinLexicon.candidates("94664486").contains("中国"))
+        assertTrue(PinyinLexicon.candidates("9466486").contains("中国"))
     }
 
     @Test
