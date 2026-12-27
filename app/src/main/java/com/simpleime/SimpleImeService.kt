@@ -4,6 +4,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.view.Gravity
+import android.text.InputType
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
@@ -92,9 +93,9 @@ class SimpleImeService : InputMethodService() {
         }
 
     private fun onDigitKey(row: Int, column: Int) {
+        // Nine-key digits are an internal T9 code. Never write them into the editor.
         val digit = (row * 3 + column + 1).toString()
         composing.append(digit)
-        currentInputConnection?.setComposingText(composing, 1)
         refresh()
     }
 
@@ -103,7 +104,7 @@ class SimpleImeService : InputMethodService() {
         when (index) {
             0 -> {
                 if (composing.isNotEmpty()) {
-                    PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()?.let { commitCandidate(it) }
+                    candidateWords().firstOrNull()?.let { commitCandidate(it) }
                 } else {
                     traditional = !traditional
                     refresh()
@@ -111,14 +112,12 @@ class SimpleImeService : InputMethodService() {
             }
             1 -> {
                 if (composing.isNotEmpty()) {
-                    PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()?.let { commitCandidate(it) }
+                    candidateWords().firstOrNull()?.let { commitCandidate(it) }
                 } else connection.commitText(" ", 1)
             }
             2 -> {
                 if (composing.isNotEmpty()) {
                     composing.deleteCharAt(composing.length - 1)
-                    if (composing.isEmpty()) connection.finishComposingText()
-                    else connection.setComposingText(composing, 1)
                     refresh()
                 } else connection.deleteSurroundingText(1, 0)
             }
@@ -127,7 +126,7 @@ class SimpleImeService : InputMethodService() {
 
     private fun onSendKey() {
         if (composing.isNotEmpty()) {
-            PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()?.let { commitCandidate(it) }
+            candidateWords().firstOrNull()?.let { commitCandidate(it) }
             return
         }
         val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
@@ -158,7 +157,7 @@ class SimpleImeService : InputMethodService() {
         if (!::candidates.isInitialized) return
         candidates.removeAllViews()
         val choices = if (composing.isEmpty()) listOf("简", "繁") else
-            PinyinLexicon.candidates(composing.toString(), importedDictionary).ifEmpty { listOf("…") }
+            candidateWords().ifEmpty { listOf("…") }
         choices.take(5).forEachIndexed { index, word ->
             val item = TextView(this).apply {
                 text = word
@@ -185,9 +184,61 @@ class SimpleImeService : InputMethodService() {
     }
 
     private fun commitCandidate(word: String) {
+        recordSelection(word)
         currentInputConnection?.commitText(if (traditional) Traditional.convert(word) else word, 1)
         composing.clear()
         refresh()
+    }
+
+
+    /**
+     * Lightweight local adaptive ranking. This first iteration uses the
+     * preceding character; a sentence model will replace it after the input
+     * pipeline and evaluation suite are stable.
+     */
+    private fun candidateWords(): List<String> {
+        if (composing.isEmpty()) return emptyList()
+        val raw = PinyinLexicon.candidates(composing.toString(), importedDictionary)
+        if (raw.size < 2 || isSensitiveField()) return raw
+        val previous = currentPreviousContext()
+        val prefs = getSharedPreferences("ime_learning", MODE_PRIVATE)
+        val global = raw.associateWith { prefs.getInt("word:$it", 0) }
+        val contextual = raw.associateWith { word ->
+            if (previous.isEmpty()) 0 else prefs.getInt("context:$previous:$word", 0)
+        }
+        return CandidateRanker.rank(raw, global, contextual)
+    }
+
+    private fun currentPreviousContext(): String {
+        if (isSensitiveField()) return ""
+        val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
+        return before.lastOrNull()?.takeUnless { it.isWhitespace() }?.toString().orEmpty()
+    }
+
+    private fun isSensitiveField(): Boolean {
+        val inputType = currentInputEditorInfo?.inputType ?: return false
+        val inputClass = inputType and InputType.TYPE_MASK_CLASS
+        val variation = inputType and InputType.TYPE_MASK_VARIATION
+        return (inputClass == InputType.TYPE_CLASS_TEXT &&
+            variation in setOf(
+                InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+            )) || (inputClass == InputType.TYPE_CLASS_NUMBER &&
+            variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD)
+    }
+
+    private fun recordSelection(word: String) {
+        if (isSensitiveField()) return
+        val previous = currentPreviousContext()
+        val prefs = getSharedPreferences("ime_learning", MODE_PRIVATE)
+        val editor = prefs.edit()
+        editor.putInt("word:$word", (prefs.getInt("word:$word", 0) + 1).coerceAtMost(1_000_000))
+        if (previous.isNotEmpty()) {
+            val key = "context:$previous:$word"
+            editor.putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(1_000_000))
+        }
+        editor.apply()
     }
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
