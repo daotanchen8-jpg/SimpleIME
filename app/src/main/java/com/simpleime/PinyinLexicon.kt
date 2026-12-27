@@ -190,7 +190,12 @@ object PinyinLexicon {
             return results.distinct().also { memo[offset] = it }
         }
 
-        val imported = importedEntries.asSequence()\n            .filter { it.keypadCode == sequence }\n            .sortedByDescending { it.frequency }\n            .map { it.word }\n            .toList()\n        return (imported + exact + segment(0)).distinct().take(40)
+        val imported = importedEntries.asSequence()
+            .filter { it.keypadCode == sequence }
+            .sortedByDescending { it.frequency }
+            .map { it.word }
+            .toList()
+        return (imported + exact + segment(0)).distinct().take(40)
     }
 }
 
