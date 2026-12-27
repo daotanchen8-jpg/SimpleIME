@@ -47,8 +47,8 @@ class SimpleImeService : InputMethodService() {
    else ic.deleteSurroundingText(1,0)
    return
   }
-  if(row==3 && col==0) { if(composing.isNotEmpty()) commitCandidate(PinyinLexicon.candidates(composing.toString()).first()) else { traditional=!traditional; refresh() }; return }
-  if(row==3 && col==1) { if(composing.isNotEmpty()) commitCandidate(PinyinLexicon.candidates(composing.toString()).first()) else ic.commitText(" ",1); return }
+  if(row==3 && col==0) { if(composing.isNotEmpty()) PinyinLexicon.candidates(composing.toString()).firstOrNull()?.let { commitCandidate(it) } else { traditional=!traditional; refresh() }; return }
+  if(row==3 && col==1) { if(composing.isNotEmpty()) PinyinLexicon.candidates(composing.toString()).firstOrNull()?.let { commitCandidate(it) } else ic.commitText(" ",1); return }
   if(row==0 && col==0) { ic.commitText("，。？！",1); return }
   val digit=if(row==3) "0" else (row*3+col+1).toString()
   if(digit=="0") ic.commitText(" ",1) else { composing.append(digit); ic.setComposingText(composing,1); refresh() }
@@ -60,12 +60,12 @@ class SimpleImeService : InputMethodService() {
  private fun renderCandidates(fg:Int,keyBg:Int) {
   if(!::candidates.isInitialized)return
   candidates.removeAllViews()
-  val choices=if(composing.isEmpty()) listOf("简","繁","中/英","设置") else PinyinLexicon.candidates(composing.toString())
+  val choices=if(composing.isEmpty()) listOf("简","繁","中/英","设置") else PinyinLexicon.candidates(composing.toString()).ifEmpty { listOf("…") }
   choices.take(5).forEachIndexed { index,word ->
    val item=TextView(this).apply {
     text=word; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg)
     background=GradientDrawable().apply { setColor(keyBg); cornerRadius=dp(7).toFloat() }
-    setOnClickListener { if(composing.isNotEmpty())commitCandidate(word) else if(index<2){traditional=index==1;refresh()} }
+    setOnClickListener { if(composing.isNotEmpty()) { if(word!="…") commitCandidate(word) } else if(index<2){traditional=index==1;refresh()} }
    }
    candidates.addView(item,LinearLayout.LayoutParams(0,dp(36),1f).apply { setMargins(2,2,2,2) })
   }
