@@ -1,0 +1,3 @@
+SimpleIME GitHub write-permission verification.
+
+This temporary file was created only on the develop branch.
