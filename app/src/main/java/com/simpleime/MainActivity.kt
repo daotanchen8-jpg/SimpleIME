@@ -10,17 +10,19 @@ import android.view.Gravity
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private val openDictionary = 4102
+    private val prefs by lazy { getSharedPreferences("ime_settings", Context.MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(28, 32, 28, 28)
+            setPadding(dp(22), dp(28), dp(22), dp(24))
             gravity = Gravity.CENTER_HORIZONTAL
         }
         root.addView(TextView(this).apply {
@@ -30,8 +32,8 @@ class MainActivity : Activity() {
         })
         root.addView(TextView(this).apply {
             text = "简洁、离线优先的拼音九宫格输入法"
-            textSize = 16f
-            setPadding(0, 10, 0, 22)
+            textSize = 15f
+            setPadding(0, dp(8), 0, dp(18))
         })
         root.addView(actionButton("① 启用 SimpleIME") {
             startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
@@ -39,34 +41,68 @@ class MainActivity : Activity() {
         root.addView(actionButton("② 选择 SimpleIME") {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })
-        root.addView(TextView(this).apply {
-            text = "词库管理"
-            textSize = 21f
-            setTextColor(0xFF202124.toInt())
-            setPadding(0, 28, 0, 8)
-        })
+
+        sectionTitle(root, "外观与尺寸")
+        addSlider(root, "候选字大小", "candidate_text_sp", 14, 28, 18, "sp")
+        addSlider(root, "按键文字大小", "key_text_sp", 12, 24, 16, "sp")
+        addSlider(root, "键盘按键高度", "key_height_dp", 40, 64, 50, "dp")
+        addSlider(root, "候选栏高度", "candidate_height_dp", 34, 56, 42, "dp")
+        addSlider(root, "按键圆角", "key_radius_dp", 6, 20, 11, "dp")
+
+        sectionTitle(root, "词库管理")
         status = TextView(this).apply {
             textSize = 14f
-            setPadding(0, 4, 0, 12)
+            setTextColor(0xFF5F6368.toInt())
+            setPadding(0, dp(4), 0, dp(10))
         }
         root.addView(status)
-        root.addView(actionButton("导入本地 TXT 词库") { chooseDictionaryFile() })
+        root.addView(actionButton("导入本地 TXT / Rime YAML 词库") { chooseDictionaryFile() })
         root.addView(actionButton("清空已导入词库") {
             UserDictionaryStore(this).clear()
             refreshStatus("已清空用户导入词库。")
         })
         root.addView(TextView(this).apply {
-            text = "支持 UTF-8 TXT（词语、拼音、词频以制表符分隔）和 Rime .dict.yaml 词库。\n示例：\n中国\tzhong guo\t10000\n人工智能\tren gong zhi neng\t8000\n\n导入过程完全在本机完成，不会上传词库。"
-            textSize = 13f
-            setPadding(0, 18, 0, 0)
-        })
-        root.addView(TextView(this).apply {
-            text = "当前版本支持 TXT 和 Rime YAML。搜狗 SCEL 二进制词库解析器将在后续版本加入。"
+            text = "支持 UTF-8 TSV（词语、拼音、词频以制表符分隔）和 Rime .dict.yaml。导入完全在本机完成，不会上传词库。搜狗 SCEL 解析及大型内置词库将在后续版本完善。"
             textSize = 12f
-            setPadding(0, 18, 0, 0)
+            setTextColor(0xFF777777.toInt())
+            setPadding(0, dp(12), 0, 0)
         })
         refreshStatus()
         setContentView(root)
+    }
+
+    private fun sectionTitle(root: LinearLayout, title: String) {
+        root.addView(TextView(this).apply {
+            text = title
+            textSize = 19f
+            setTextColor(0xFF202124.toInt())
+            setPadding(0, dp(22), 0, dp(8))
+        })
+    }
+
+    private fun addSlider(root: LinearLayout, title: String, key: String, min: Int, max: Int, default: Int, unit: String) {
+        val label = TextView(this).apply {
+            textSize = 14f
+            setTextColor(0xFF30343B.toInt())
+            setPadding(0, dp(8), 0, 0)
+        }
+        val seek = SeekBar(this).apply {
+            this.max = max - min
+            progress = (prefs.getInt(key, default).coerceIn(min, max) - min)
+        }
+        fun updateLabel(value: Int) { label.text = "$title    $value $unit" }
+        updateLabel(min + seek.progress)
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val value = min + progress
+                updateLabel(value)
+                if (fromUser) prefs.edit().putInt(key, value).apply()
+            }
+            override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+        })
+        root.addView(label)
+        root.addView(seek)
     }
 
     private fun chooseDictionaryFile() {
@@ -104,4 +140,6 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { action() }
         }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

@@ -10,19 +10,24 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 class SimpleImeService : InputMethodService() {
-    private lateinit var root: LinearLayout
     private lateinit var candidates: LinearLayout
+    private lateinit var sendButton: TextView
     private val composing = StringBuilder()
     private var traditional = false
-    private val importedDictionary by lazy { UserDictionaryStore(this).all() }
+    private var importedDictionary: List<DictionaryEntry> = emptyList()
+
+    private fun setting(key: String, default: Int): Int =
+        getSharedPreferences("ime_settings", MODE_PRIVATE).getInt(key, default)
 
     override fun onCreateInputView(): View {
         val dark = isDarkMode()
         val backgroundColor = if (dark) 0xFF202124.toInt() else 0xFFE9EDF3.toInt()
         val keyColor = if (dark) 0xFF35383D.toInt() else Color.WHITE
         val foregroundColor = if (dark) Color.WHITE else 0xFF202124.toInt()
+        val keyHeight = setting("key_height_dp", 50)
+        val keyRadius = setting("key_radius_dp", 11)
 
-        root = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(5), dp(7), dp(5), dp(7))
             setBackgroundColor(backgroundColor)
@@ -31,7 +36,7 @@ class SimpleImeService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        root.addView(candidates, LinearLayout.LayoutParams(-1, dp(42)))
+        root.addView(candidates, LinearLayout.LayoutParams(-1, dp(setting("candidate_height_dp", 42))))
         renderCandidates(foregroundColor, keyColor)
 
         val rows = listOf(
@@ -45,8 +50,8 @@ class SimpleImeService : InputMethodService() {
                 gravity = Gravity.CENTER
             }
             row.forEachIndexed { columnIndex, label ->
-                val view = makeKey(label, keyColor, foregroundColor)
-                line.addView(view, keyLayoutParams(1f, 51))
+                val view = makeKey(label, keyColor, foregroundColor, keyRadius)
+                line.addView(view, keyLayoutParams(1f, keyHeight))
                 view.setOnClickListener { onDigitKey(rowIndex, columnIndex) }
             }
             root.addView(line)
@@ -58,26 +63,26 @@ class SimpleImeService : InputMethodService() {
         }
         val controls = listOf("简/繁", "0\n空格", "⌫")
         controls.forEachIndexed { index, label ->
-            val view = makeKey(label, keyColor, foregroundColor)
-            bottom.addView(view, keyLayoutParams(1f, 48))
+            val view = makeKey(label, keyColor, foregroundColor, keyRadius)
+            bottom.addView(view, keyLayoutParams(1f, keyHeight))
             view.setOnClickListener { onControlKey(index) }
         }
-        val send = makeKey(sendLabel(), 0xFF2563EB.toInt(), Color.WHITE)
-        bottom.addView(send, keyLayoutParams(1.15f, 48))
-        send.setOnClickListener { onSendKey() }
+        sendButton = makeKey(sendLabel(), 0xFF2563EB.toInt(), Color.WHITE, keyRadius)
+        bottom.addView(sendButton, keyLayoutParams(1.15f, keyHeight))
+        sendButton.setOnClickListener { onSendKey() }
         root.addView(bottom)
         return root
     }
 
-    private fun makeKey(label: String, color: Int, foreground: Int): TextView =
+    private fun makeKey(label: String, color: Int, foreground: Int, radius: Int): TextView =
         TextView(this).apply {
             text = label
-            textSize = if (label.contains("\n")) 16f else 14f
+            textSize = setting("key_text_sp", 16).toFloat()
             gravity = Gravity.CENTER
             setTextColor(foreground)
             background = GradientDrawable().apply {
                 setColor(color)
-                cornerRadius = dp(11).toFloat()
+                cornerRadius = dp(radius).toFloat()
             }
         }
 
@@ -98,8 +103,7 @@ class SimpleImeService : InputMethodService() {
         when (index) {
             0 -> {
                 if (composing.isNotEmpty()) {
-                    val candidate = PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()
-                    if (candidate != null) commitCandidate(candidate)
+                    PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()?.let { commitCandidate(it) }
                 } else {
                     traditional = !traditional
                     refresh()
@@ -107,8 +111,7 @@ class SimpleImeService : InputMethodService() {
             }
             1 -> {
                 if (composing.isNotEmpty()) {
-                    PinyinLexicon.candidates(composing.toString(), importedDictionary)
-                        .firstOrNull()?.let { commitCandidate(it) }
+                    PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()?.let { commitCandidate(it) }
                 } else connection.commitText(" ", 1)
             }
             2 -> {
@@ -124,61 +127,47 @@ class SimpleImeService : InputMethodService() {
 
     private fun onSendKey() {
         if (composing.isNotEmpty()) {
-            PinyinLexicon.candidates(composing.toString(), importedDictionary)
-                .firstOrNull()?.let { commitCandidate(it) }
+            PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()?.let { commitCandidate(it) }
             return
         }
-        val info = currentInputEditorInfo
-        val action = info?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
+        val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION) ?: EditorInfo.IME_ACTION_NONE
         val handled = when (action) {
-            EditorInfo.IME_ACTION_GO,
-            EditorInfo.IME_ACTION_SEARCH,
-            EditorInfo.IME_ACTION_SEND,
-            EditorInfo.IME_ACTION_NEXT,
-            EditorInfo.IME_ACTION_DONE,
-            EditorInfo.IME_ACTION_PREVIOUS -> currentInputConnection?.performEditorAction(action) == true
+            EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_SEARCH, EditorInfo.IME_ACTION_SEND,
+            EditorInfo.IME_ACTION_NEXT, EditorInfo.IME_ACTION_DONE, EditorInfo.IME_ACTION_PREVIOUS ->
+                currentInputConnection?.performEditorAction(action) == true
             else -> false
         }
         if (!handled) currentInputConnection?.commitText("\n", 1)
     }
 
-    private fun sendLabel(): String {
-        val action = currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)
-        return when (action) {
-            EditorInfo.IME_ACTION_SEARCH -> "搜索"
-            EditorInfo.IME_ACTION_GO -> "前往"
-            EditorInfo.IME_ACTION_SEND -> "发送"
-            EditorInfo.IME_ACTION_DONE -> "完成"
-            EditorInfo.IME_ACTION_NEXT -> "下一步"
-            else -> "↵"
-        }
+    private fun sendLabel(): String = when (currentInputEditorInfo?.imeOptions?.and(EditorInfo.IME_MASK_ACTION)) {
+        EditorInfo.IME_ACTION_SEARCH -> "搜索"
+        EditorInfo.IME_ACTION_GO -> "前往"
+        EditorInfo.IME_ACTION_SEND -> "发送"
+        EditorInfo.IME_ACTION_DONE -> "完成"
+        EditorInfo.IME_ACTION_NEXT -> "下一步"
+        else -> "↵"
     }
 
     private fun refresh() {
         val dark = isDarkMode()
-        renderCandidates(
-            if (dark) Color.WHITE else 0xFF202124.toInt(),
-            if (dark) 0xFF35383D.toInt() else Color.WHITE
-        )
+        renderCandidates(if (dark) Color.WHITE else 0xFF202124.toInt(), if (dark) 0xFF35383D.toInt() else Color.WHITE)
     }
 
     private fun renderCandidates(foreground: Int, keyColor: Int) {
         if (!::candidates.isInitialized) return
         candidates.removeAllViews()
-        val choices = if (composing.isEmpty()) {
-            listOf("简", "繁")
-        } else {
+        val choices = if (composing.isEmpty()) listOf("简", "繁") else
             PinyinLexicon.candidates(composing.toString(), importedDictionary).ifEmpty { listOf("…") }
-        }
         choices.take(5).forEachIndexed { index, word ->
             val item = TextView(this).apply {
                 text = word
-                textSize = 17f
+                textSize = setting("candidate_text_sp", 18).toFloat()
                 gravity = Gravity.CENTER
                 setTextColor(foreground)
                 background = GradientDrawable().apply {
                     setColor(keyColor)
-                    cornerRadius = dp(9).toFloat()
+                    cornerRadius = dp((setting("key_radius_dp", 11) - 2).coerceAtLeast(4)).toFloat()
                 }
                 setOnClickListener {
                     if (composing.isNotEmpty()) {
@@ -189,7 +178,7 @@ class SimpleImeService : InputMethodService() {
                     }
                 }
             }
-            candidates.addView(item, LinearLayout.LayoutParams(0, dp(36), 1f).apply {
+            candidates.addView(item, LinearLayout.LayoutParams(0, dp(setting("candidate_height_dp", 42) - 6), 1f).apply {
                 setMargins(dp(2), dp(2), dp(2), dp(2))
             })
         }
@@ -204,11 +193,14 @@ class SimpleImeService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         composing.clear()
+        importedDictionary = UserDictionaryStore(this).all()
     }
 
-    private fun isDarkMode(): Boolean =
-        (resources.configuration.uiMode and 0x30) == 0x20
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        if (::sendButton.isInitialized) sendButton.text = sendLabel()
+    }
 
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
+    private fun isDarkMode(): Boolean = (resources.configuration.uiMode and 0x30) == 0x20
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
