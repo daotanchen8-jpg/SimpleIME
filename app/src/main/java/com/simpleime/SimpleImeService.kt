@@ -15,6 +15,7 @@ class SimpleImeService : InputMethodService() {
     private lateinit var sendButton: TextView
     private val composing = StringBuilder()
     private var traditional = false
+    private var symbolMode = false
     private var importedDictionary: List<DictionaryEntry> = emptyList()
 
     private fun setting(key: String, default: Int): Int =
@@ -93,7 +94,13 @@ class SimpleImeService : InputMethodService() {
         }
 
     private fun onDigitKey(row: Int, column: Int) {
-        // Nine-key digits are an internal T9 code. Never write them into the editor.
+        // The 1 key opens punctuation; 2-9 build the internal T9 code.
+        if (row == 0 && column == 0) {
+            symbolMode = true
+            refresh()
+            return
+        }
+        symbolMode = false
         val digit = (row * 3 + column + 1).toString()
         composing.append(digit)
         refresh()
@@ -156,8 +163,11 @@ class SimpleImeService : InputMethodService() {
     private fun renderCandidates(foreground: Int, keyColor: Int) {
         if (!::candidates.isInitialized) return
         candidates.removeAllViews()
-        val choices = if (composing.isEmpty()) listOf("简", "繁") else
-            candidateWords().ifEmpty { listOf("…") }
+        val choices = when {
+            symbolMode && composing.isEmpty() -> listOf("，", "。", "？", "！", "、")
+            composing.isEmpty() -> listOf("简", "繁")
+            else -> candidateWords().ifEmpty { listOf("…") }
+        }
         choices.take(5).forEachIndexed { index, word ->
             val item = TextView(this).apply {
                 text = word
@@ -169,7 +179,11 @@ class SimpleImeService : InputMethodService() {
                     cornerRadius = dp((setting("key_radius_dp", 11) - 2).coerceAtLeast(4)).toFloat()
                 }
                 setOnClickListener {
-                    if (composing.isNotEmpty()) {
+                    if (symbolMode && composing.isEmpty()) {
+                        currentInputConnection?.commitText(word, 1)
+                        symbolMode = false
+                        refresh()
+                    } else if (composing.isNotEmpty()) {
                         if (word != "…") commitCandidate(word)
                     } else if (index < 2) {
                         traditional = index == 1
@@ -187,6 +201,7 @@ class SimpleImeService : InputMethodService() {
         recordSelection(word)
         currentInputConnection?.commitText(if (traditional) Traditional.convert(word) else word, 1)
         composing.clear()
+        symbolMode = false
         refresh()
     }
 
@@ -244,6 +259,7 @@ class SimpleImeService : InputMethodService() {
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         composing.clear()
+        symbolMode = false
         importedDictionary = UserDictionaryStore(this).all()
     }
 
