@@ -146,10 +146,50 @@ object PinyinLexicon {
         }
     }
 
-    /** Returns ranked exact-code candidates. Unknown codes return an empty list. */
-    fun candidates(sequence: String): List<String> =
-        if (sequence.isEmpty() || sequence.any { it !in '2'..'9' }) emptyList()
-        else entries[sequence].orEmpty()
+    private val syllableEntries: Map<String, List<String>> = buildMap {
+        words.filter { it.second.length == 1 }.forEach { (pinyin, hanzi) ->
+            val code = pinyin.mapNotNull { keypad[it] }.joinToString("")
+            if (code.isNotEmpty()) {
+                val current = get(code).orEmpty()
+                if (hanzi !in current) put(code, current + hanzi)
+            }
+        }
+    }
+
+    /**
+     * Exact phrase matches rank first. Then use a bounded syllable segmentation
+     * pass to compose multi-character candidates from the same numeric sequence.
+     */
+    fun candidates(sequence: String): List<String> {
+        if (sequence.isEmpty() || sequence.any { it !in '2'..'9' }) return emptyList()
+
+        val exact = entries[sequence].orEmpty()
+        val memo = mutableMapOf<Int, List<String>>()
+
+        fun segment(offset: Int): List<String> {
+            if (offset == sequence.length) return listOf("")
+            memo[offset]?.let { return it }
+
+            val results = mutableListOf<String>()
+            for (end in offset + 1..minOf(sequence.length, offset + 6)) {
+                val code = sequence.substring(offset, end)
+                val chars = syllableEntries[code].orEmpty()
+                if (chars.isEmpty()) continue
+                val tails = segment(end)
+                for (charCandidate in chars) {
+                    for (tail in tails) {
+                        results.add(charCandidate + tail)
+                        if (results.size >= 40) break
+                    }
+                    if (results.size >= 40) break
+                }
+                if (results.size >= 40) break
+            }
+            return results.distinct().also { memo[offset] = it }
+        }
+
+        return (exact + segment(0)).distinct().take(40)
+    }
 }
 
 object Traditional {
