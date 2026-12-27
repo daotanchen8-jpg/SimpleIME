@@ -117,6 +117,7 @@ object PinyinLexicon {
         "nage" to "那个", "keyi" to "可以", "buxing" to "不行",
         "meiyou" to "没有", "keyide" to "可以的", "woxiang" to "我想",
         "nengbu" to "能不", "qingwen" to "请问", "qingchu" to "清楚",
+        "mubiao" to "目标",
         "yidian" to "一点", "yixie" to "一些", "dajia" to "大家",
         "zaijia" to "在家", "huijia" to "回家", "chumen" to "出门",
         "kaiche" to "开车", "zuoche" to "坐车", "didi" to "弟弟",
@@ -138,6 +139,16 @@ object PinyinLexicon {
 
     private val entries: Map<String, List<String>> = buildMap {
         words.forEach { (pinyin, hanzi) ->
+            val code = pinyin.mapNotNull { keypad[it] }.joinToString("")
+            if (code.isNotEmpty()) {
+                val current = get(code).orEmpty()
+                if (hanzi !in current) put(code, current + hanzi)
+            }
+        }
+    }
+
+    private val phraseEntries: Map<String, List<String>> = buildMap {
+        words.filter { it.second.length > 1 }.forEach { (pinyin, hanzi) ->
             val code = pinyin.mapNotNull { keypad[it] }.joinToString("")
             if (code.isNotEmpty()) {
                 val current = get(code).orEmpty()
@@ -195,7 +206,8 @@ object PinyinLexicon {
             .sortedByDescending { it.frequency }
             .map { it.word }
             .toList()
-        return (imported + exact + segment(0)).distinct().take(40)
+        val phraseExact = phraseEntries[sequence].orEmpty()
+        return (imported + phraseExact + exact + segment(0)).distinct().take(40)
     }
 }
 
