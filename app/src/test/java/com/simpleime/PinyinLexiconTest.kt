@@ -12,6 +12,11 @@ class PinyinLexiconTest {
     }
 
     @Test
+    fun composesPhraseFromSegmentedSyllables() {
+        assertTrue(PinyinLexicon.candidates("9624").contains("我爱"))
+    }
+
+    @Test
     fun rejectsEmptyAndInvalidInput() {
         assertTrue(PinyinLexicon.candidates("").isEmpty())
         assertTrue(PinyinLexicon.candidates("640").isEmpty())
