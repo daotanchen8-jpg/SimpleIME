@@ -17,6 +17,13 @@ class PinyinLexiconTest {
     }
 
     @Test
+    fun prioritizesExactT9PhraseForMuBiao() {
+        val candidates = PinyinLexicon.candidates("682426")
+        assertEquals("目标", candidates.first())
+        assertTrue(candidates.contains("目标"))
+    }
+
+    @Test
     fun rejectsEmptyAndInvalidInput() {
         assertTrue(PinyinLexicon.candidates("").isEmpty())
         assertTrue(PinyinLexicon.candidates("640").isEmpty())
