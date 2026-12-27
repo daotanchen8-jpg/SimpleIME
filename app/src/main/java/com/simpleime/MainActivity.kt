@@ -56,12 +56,12 @@ class MainActivity : Activity() {
             refreshStatus("已清空用户导入词库。")
         })
         root.addView(TextView(this).apply {
-            text = "导入格式：UTF-8 文本，每行一条，使用制表符分隔：词语、拼音、词频。词频可省略。\n示例：\n中国\tzhong guo\t10000\n人工智能\tren gong zhi neng\t8000\n\n导入过程完全在本机完成，不会上传词库。"
+            text = "支持 UTF-8 TXT（词语、拼音、词频以制表符分隔）和 Rime .dict.yaml 词库。\n示例：\n中国\tzhong guo\t10000\n人工智能\tren gong zhi neng\t8000\n\n导入过程完全在本机完成，不会上传词库。"
             textSize = 13f
             setPadding(0, 18, 0, 0)
         })
         root.addView(TextView(this).apply {
-            text = "当前版本先开放 TXT 导入。搜狗 SCEL 和 Rime YAML 解析器将在后续版本加入。"
+            text = "当前版本支持 TXT 和 Rime YAML。搜狗 SCEL 二进制词库解析器将在后续版本加入。"
             textSize = 12f
             setPadding(0, 18, 0, 0)
         })
@@ -72,7 +72,8 @@ class MainActivity : Activity() {
     private fun chooseDictionaryFile() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "text/plain"
+            type = "*/*"
+            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/plain", "text/yaml", "application/x-yaml"))
         }
         startActivityForResult(intent, openDictionary)
     }

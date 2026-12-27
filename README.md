@@ -11,11 +11,11 @@ Privacy-first Android Chinese 9-key Pinyin input method.
 
 ## Dictionary
 - Built-in seed Pinyin lexicon for basic offline input.
-- Local UTF-8 tab-separated TXT dictionary import is available from the app's **词库管理** section.
+- Local UTF-8 tab-separated TXT and Rime `.dict.yaml` dictionary import is available from the app's **词库管理** section.
 - Import format: `word<TAB>pinyin<TAB>frequency`; the frequency column is optional.
 - Imported entries are stored in app-private SharedPreferences and are never uploaded.
 - Duplicate word/Pinyin pairs are merged, retaining the higher frequency.
-- SCEL and Rime YAML import, a substantially expanded bundled general dictionary, personal frequency learning, and dictionary backup/restore remain planned.
+- SCEL binary import, a substantially expanded bundled general dictionary, personal frequency learning, and dictionary backup/restore remain planned.
 
 ## Current development status
 - Android input-method service and setup activity are present.
@@ -24,7 +24,7 @@ Privacy-first Android Chinese 9-key Pinyin input method.
 - Unknown numeric sequences no longer produce a selectable fake candidate.
 - The bottom-row language control is labelled to match its current Simplified/Traditional toggle.
 
-The current built-in lexicon is still an early seed dictionary, not a full commercial-grade dictionary. Contextual ranking, broad vocabulary coverage, full SCEL/Rime import, user frequency learning, English correction, complete settings, and device testing remain future work.
+The current built-in lexicon is still an early seed dictionary, not a full commercial-grade dictionary. Contextual ranking, broad vocabulary coverage, full SCEL import, user frequency learning, English correction, complete settings, and device testing remain future work.
 
 ## Build
 `gradle :app:assembleDebug`

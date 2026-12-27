@@ -26,6 +26,17 @@ class UserDictionaryParserTest {
     }
 
     @Test
+    fun parsesRimeYamlDictionaryRows() {
+        val entries = UserDictionaryParser.parse(
+            "---\nname: sample\n...\n中国 zhong guo 10000\n人工智能 ren gong zhi neng 8000\n"
+        )
+        assertEquals(2, entries.size)
+        assertEquals("中国", entries.first().word)
+        assertEquals("zhongguo", entries.first().pinyin)
+        assertEquals(10000, entries.first().frequency)
+    }
+
+    @Test
     fun acceptsUmlautAsV() {
         assertTrue(UserDictionaryParser.parse("绿\tlv\t5").single().pinyin == "lv")
     }
