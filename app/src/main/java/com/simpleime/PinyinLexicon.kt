@@ -134,7 +134,25 @@ object PinyinLexicon {
         "haishi" to "还是", "ziji" to "自己", "bijiao" to "比较",
         "zhongyao" to "重要", "xuyao" to "需要", "bangzhu" to "帮助",
         "wancheng" to "完成", "jiejue" to "解决", "anquan" to "安全",
-        "yonghu" to "用户", "gongneng" to "功能", "shiyong" to "使用"
+        "yonghu" to "用户", "gongneng" to "功能", "shiyong" to "使用",
+        "women" to "我们", "nimen" to "你们", "tamen" to "他们",
+        "wozhidao" to "我知道", "wobuzhidao" to "我不知道",
+        "woxuyao" to "我需要", "wobuxuyao" to "我不需要",
+        "keyibangzhu" to "可以帮助", "qingbangmang" to "请帮忙",
+        "qinggeiwo" to "请给我", "geiwo" to "给我", "gein" to "给你",
+        "zaijian" to "再见", "xiexie" to "谢谢", "duibuqi" to "对不起",
+        "meiguanxi" to "没关系", "zaoshanghao" to "早上好",
+        "wanans" to "晚安", "wanshanghao" to "晚上好",
+        "wozaizheli" to "我在这里", "nizaizheli" to "你在这里",
+        "shenmeshihou" to "什么时候", "zaishuo" to "再说",
+        "woxiangyao" to "我想要", "woxihuan" to "我喜欢",
+        "buxuyao" to "不需要", "meiwenti" to "没问题",
+        "keyi" to "可以", "bukeyi" to "不可以",
+        "xianzai" to "现在", "dengyixia" to "等一下",
+        "qingdeng" to "请等", "manmanlai" to "慢慢来",
+        "duoshaoqian" to "多少钱", "zenmequ" to "怎么去",
+        "zainal" to "在哪里", "zhegeshi" to "这个是",
+        "nageshi" to "那个是", "woshiyonghu" to "我是用户"
     )
 
     private val entries: Map<String, List<String>> = buildMap {
