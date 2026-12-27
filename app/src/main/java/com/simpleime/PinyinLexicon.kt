@@ -156,6 +156,8 @@ object PinyinLexicon {
         }
     }
 
+    fun toKeypadCode(pinyin: String): String = pinyin.lowercase().mapNotNull { keypad[it] }.joinToString("")
+
     /**
      * Exact phrase matches rank first. Then use a bounded syllable segmentation
      * pass to compose multi-character candidates from the same numeric sequence.
