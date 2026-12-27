@@ -28,7 +28,7 @@ class PinyinLexiconTest {
         assertTrue(PinyinLexicon.candidates("96636").contains("我们"))
         assertTrue(PinyinLexicon.candidates("943943").contains("谢谢"))
         assertTrue(PinyinLexicon.candidates("924526").contains("再见"))
-        assertTrue(PinyinLexicon.candidates("748732").contains("输入法"))
+        assertTrue(PinyinLexicon.candidates("7487832").contains("输入法"))
     }
 
     @Test
