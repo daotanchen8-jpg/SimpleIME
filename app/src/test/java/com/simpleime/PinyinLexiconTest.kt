@@ -27,7 +27,9 @@ class PinyinLexiconTest {
     fun includesCommonEverydayPhrases() {
         assertTrue(PinyinLexicon.candidates("96636").contains("我们"))
         assertTrue(PinyinLexicon.candidates("943943").contains("谢谢"))
-        assertTrue(PinyinLexicon.candidates("9245426").contains("再见"))
+        val zaijianCode = PinyinLexicon.toKeypadCode("zaijian")
+        assertEquals("924526", zaijianCode)
+        assertTrue(PinyinLexicon.candidates(zaijianCode).contains("再见"))
         assertTrue(PinyinLexicon.candidates("7487832").contains("输入法"))
     }
 
