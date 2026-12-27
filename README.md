@@ -9,6 +9,14 @@ Privacy-first Android Chinese 9-key Pinyin input method.
 - Minimal, modern visual direction inspired by current iOS keyboards
 - Optional English correction (planned)
 
+## Dictionary
+- Built-in seed Pinyin lexicon for basic offline input.
+- Local UTF-8 tab-separated TXT dictionary import is available from the app's **词库管理** section.
+- Import format: `word<TAB>pinyin<TAB>frequency`; the frequency column is optional.
+- Imported entries are stored in app-private SharedPreferences and are never uploaded.
+- Duplicate word/Pinyin pairs are merged, retaining the higher frequency.
+- SCEL and Rime YAML import, a substantially expanded bundled general dictionary, personal frequency learning, and dictionary backup/restore remain planned.
+
 ## Current development status
 - Android input-method service and setup activity are present.
 - A local T9 keypad mapping and seed Pinyin lexicon are implemented.
@@ -16,10 +24,7 @@ Privacy-first Android Chinese 9-key Pinyin input method.
 - Unknown numeric sequences no longer produce a selectable fake candidate.
 - The bottom-row language control is labelled to match its current Simplified/Traditional toggle.
 
-The current lexicon is an early offline seed dictionary, not a full commercial-grade dictionary. Full Pinyin segmentation, broad vocabulary coverage, contextual ranking, user dictionary learning, English correction, settings, and device testing remain future work.
-
-## Milestone 0.1.0
-Initial usable-development milestone: Android IME scaffold, 9-key UI, offline T9 candidate lookup, and basic Simplified/Traditional conversion. Not yet ready to replace a daily-use keyboard.
+The current built-in lexicon is still an early seed dictionary, not a full commercial-grade dictionary. Contextual ranking, broad vocabulary coverage, full SCEL/Rime import, user frequency learning, English correction, complete settings, and device testing remain future work.
 
 ## Build
 `gradle :app:assembleDebug`

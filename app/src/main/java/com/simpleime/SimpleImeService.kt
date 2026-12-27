@@ -13,7 +13,7 @@ class SimpleImeService : InputMethodService() {
  private lateinit var root:LinearLayout
  private lateinit var candidates:LinearLayout
  private val composing=StringBuilder()
- private var traditional=false
+ private var traditional=false\n private val importedDictionary by lazy { UserDictionaryStore(this).all() }
 
  override fun onCreateInputView():View {
   val dark=(resources.configuration.uiMode and 0x30)==0x20
@@ -47,7 +47,7 @@ class SimpleImeService : InputMethodService() {
    else ic.deleteSurroundingText(1,0)
    return
   }
-  if(row==3 && col==0) { if(composing.isNotEmpty()) PinyinLexicon.candidates(composing.toString()).firstOrNull()?.let { commitCandidate(it) } else { traditional=!traditional; refresh() }; return }
+  if(row==3 && col==0) { if(composing.isNotEmpty()) PinyinLexicon.candidates(composing.toString(), importedDictionary).firstOrNull()?.let { commitCandidate(it) } else { traditional=!traditional; refresh() }; return }
   if(row==3 && col==1) { if(composing.isNotEmpty()) PinyinLexicon.candidates(composing.toString()).firstOrNull()?.let { commitCandidate(it) } else ic.commitText(" ",1); return }
   if(row==0 && col==0) { ic.commitText("，。？！",1); return }
   val digit=if(row==3) "0" else (row*3+col+1).toString()

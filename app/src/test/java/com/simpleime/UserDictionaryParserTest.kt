@@ -1,0 +1,32 @@
+package com.simpleime
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class UserDictionaryParserTest {
+    @Test
+    fun parsesUtf8TabSeparatedEntriesAndSortsByFrequency() {
+        val entries = UserDictionaryParser.parse(
+            "# sample\n词语\t拼音\t词频\n中国\tzhong guo\t10000\n人工智能\tren gong zhi neng\t8000\n"
+        )
+        assertEquals(2, entries.size)
+        assertEquals("中国", entries.first().word)
+        assertEquals("zhongguo", entries.first().pinyin)
+        assertEquals(10000, entries.first().frequency)
+    }
+
+    @Test
+    fun skipsMalformedRowsAndDeduplicatesEntries() {
+        val entries = UserDictionaryParser.parse(
+            "中国\tzhong guo\t10\n中国\tzhongguo\t20\n坏行\t\t9\n无效\tzhong1\t5"
+        )
+        assertEquals(1, entries.size)
+        assertEquals(20, entries.single().frequency)
+    }
+
+    @Test
+    fun acceptsUmlautAsV() {
+        assertTrue(UserDictionaryParser.parse("绿\tlv\t5").single().pinyin == "lv")
+    }
+}

@@ -160,7 +160,7 @@ object PinyinLexicon {
      * Exact phrase matches rank first. Then use a bounded syllable segmentation
      * pass to compose multi-character candidates from the same numeric sequence.
      */
-    fun candidates(sequence: String): List<String> {
+    fun candidates(sequence: String, importedEntries: List<DictionaryEntry> = emptyList()): List<String> {
         if (sequence.isEmpty() || sequence.any { it !in '2'..'9' }) return emptyList()
 
         val exact = entries[sequence].orEmpty()
@@ -188,7 +188,7 @@ object PinyinLexicon {
             return results.distinct().also { memo[offset] = it }
         }
 
-        return (exact + segment(0)).distinct().take(40)
+        val imported = importedEntries.asSequence()\n            .filter { it.keypadCode == sequence }\n            .sortedByDescending { it.frequency }\n            .map { it.word }\n            .toList()\n        return (imported + exact + segment(0)).distinct().take(40)
     }
 }
 
