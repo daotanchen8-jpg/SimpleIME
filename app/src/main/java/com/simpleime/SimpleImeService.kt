@@ -24,7 +24,7 @@ class SimpleImeService : InputMethodService() {
   candidates=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER_VERTICAL }
   root.addView(candidates,LinearLayout.LayoutParams(-1,dp(42)))
   renderCandidates(fg,keyBg)
-  val rows=listOf(listOf("1\n符号","2\nABC","3\nDEF"),listOf("4\nGHI","5\nJKL","6\nMNO"),listOf("7\nPQRS","8\nTUV","9\nWXYZ"),listOf("中/英","0\n空格","⌫"))
+  val rows=listOf(listOf("1\n符号","2\nABC","3\nDEF"),listOf("4\nGHI","5\nJKL","6\nMNO"),listOf("7\nPQRS","8\nTUV","9\nWXYZ"),listOf("简/繁","0\n空格","⌫"))
   rows.forEachIndexed { r,row ->
    val line=LinearLayout(this).apply { orientation=LinearLayout.HORIZONTAL; gravity=Gravity.CENTER }
    row.forEachIndexed { c,label ->
@@ -60,7 +60,7 @@ class SimpleImeService : InputMethodService() {
  private fun renderCandidates(fg:Int,keyBg:Int) {
   if(!::candidates.isInitialized)return
   candidates.removeAllViews()
-  val choices=if(composing.isEmpty()) listOf("简","繁","中/英","设置") else PinyinLexicon.candidates(composing.toString()).ifEmpty { listOf("…") }
+  val choices=if(composing.isEmpty()) listOf("简","繁") else PinyinLexicon.candidates(composing.toString()).ifEmpty { listOf("…") }
   choices.take(5).forEachIndexed { index,word ->
    val item=TextView(this).apply {
     text=word; textSize=17f; gravity=Gravity.CENTER; setTextColor(fg)
