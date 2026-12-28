@@ -3,8 +3,8 @@ package com.simpleime
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
-import android.view.Gravity
 import android.text.InputType
+import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
@@ -16,6 +16,7 @@ class SimpleImeService : InputMethodService() {
     private val composing = StringBuilder()
     private var traditional = false
     private var symbolMode = false
+    private var numberMode = false
     private var importedDictionary: List<DictionaryEntry> = emptyList()
 
     private fun setting(key: String, default: Int): Int =
@@ -31,9 +32,35 @@ class SimpleImeService : InputMethodService() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(5), dp(7), dp(5), dp(7))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
             setBackgroundColor(backgroundColor)
         }
+
+        // Compact utility toolbar matching the supplied reference.
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        listOf("›", "☻", "〰", "🎙", "▾").forEachIndexed { index, label ->
+            val item = TextView(this).apply {
+                text = label
+                textSize = if (index == 0 || index == 4) 22f else 19f
+                gravity = Gravity.CENTER
+                setTextColor(if (dark) 0xFFBFC5CE.toInt() else 0xFF68717D.toInt())
+                setOnClickListener {
+                    when (index) {
+                        0 -> refresh()
+                        1 -> currentInputConnection?.commitText("😊", 1)
+                        2 -> refresh()
+                        3 -> refresh()
+                        4 -> refresh()
+                    }
+                }
+            }
+            toolbar.addView(item, LinearLayout.LayoutParams(0, dp(34), if (index == 0 || index == 4) 0.7f else 1f))
+        }
+        root.addView(toolbar)
+
         candidates = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -41,8 +68,27 @@ class SimpleImeService : InputMethodService() {
         root.addView(candidates, LinearLayout.LayoutParams(-1, dp(setting("candidate_height_dp", 42))))
         renderCandidates(foregroundColor, keyColor)
 
+        // Main keypad: punctuation rail + 3x3 T9 keys + utility rail.
+        val keypad = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val punctuationRail = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        listOf("，", "。", "？", "！").forEach { punctuation ->
+            val key = makeKey(punctuation, if (dark) 0xFF35383D.toInt() else 0xFFD9DDE3.toInt(), foregroundColor, keyRadius)
+            punctuationRail.addView(key, LinearLayout.LayoutParams(-1, 0, 1f).apply {
+                setMargins(dp(1), dp(2), dp(3), dp(2))
+            })
+            key.setOnClickListener { currentInputConnection?.commitText(punctuation, 1) }
+        }
+        keypad.addView(punctuationRail, LinearLayout.LayoutParams(0, dp(keyHeight * 3 + 18), 0.68f))
+
+        val digitGrid = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val rows = listOf(
-            listOf("1\n符号", "2\nABC", "3\nDEF"),
+            listOf("1", "2\nABC", "3\nDEF"),
             listOf("4\nGHI", "5\nJKL", "6\nMNO"),
             listOf("7\nPQRS", "8\nTUV", "9\nWXYZ")
         )
@@ -52,25 +98,71 @@ class SimpleImeService : InputMethodService() {
                 gravity = Gravity.CENTER
             }
             row.forEachIndexed { columnIndex, label ->
-                val view = makeKey(label, keyColor, foregroundColor, keyRadius)
-                line.addView(view, keyLayoutParams(1f, keyHeight))
-                view.setOnClickListener { onDigitKey(rowIndex, columnIndex) }
+                val key = makeKey(label, keyColor, foregroundColor, keyRadius)
+                line.addView(key, keyLayoutParams(1f, keyHeight))
+                key.setOnClickListener { onDigitKey(rowIndex, columnIndex) }
             }
-            root.addView(line)
+            digitGrid.addView(line)
         }
+        keypad.addView(digitGrid, LinearLayout.LayoutParams(0, -2, 3f))
 
+        val utilityRail = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val utilityKeys = listOf("⌫", "重输", "0")
+        utilityKeys.forEachIndexed { index, label ->
+            val key = makeKey(label, if (dark) 0xFF454950.toInt() else 0xFFD9DDE3.toInt(), foregroundColor, keyRadius)
+            key.textSize = if (index == 1) 15f else 24f
+            utilityRail.addView(key, LinearLayout.LayoutParams(-1, dp(keyHeight), 1f).apply {
+                setMargins(dp(3), dp(3), dp(1), dp(3))
+            })
+            key.setOnClickListener {
+                when (index) {
+                    0 -> onControlKey(2)
+                    1 -> {
+                        composing.clear()
+                        symbolMode = false
+                        refresh()
+                    }
+                    2 -> {
+                        if (composing.isNotEmpty()) commitCandidate(" ")
+                        else currentInputConnection?.commitText("0", 1)
+                    }
+                }
+            }
+        }
+        keypad.addView(utilityRail, LinearLayout.LayoutParams(0, dp(keyHeight * 3 + 18), 0.82f))
+        root.addView(keypad)
+
+        // Bottom function row follows the reference proportions.
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        val controls = listOf("简/繁", "0\n空格", "⌫")
-        controls.forEachIndexed { index, label ->
-            val view = makeKey(label, keyColor, foregroundColor, keyRadius)
-            bottom.addView(view, keyLayoutParams(1f, keyHeight))
-            view.setOnClickListener { onControlKey(index) }
+        fun bottomKey(label: String, weight: Float, color: Int = keyColor, action: () -> Unit) {
+            val key = makeKey(label, color, foregroundColor, keyRadius)
+            bottom.addView(key, keyLayoutParams(weight, keyHeight))
+            key.setOnClickListener { action() }
         }
-        sendButton = makeKey(sendLabel(), 0xFF2563EB.toInt(), Color.WHITE, keyRadius)
-        bottom.addView(sendButton, keyLayoutParams(1.15f, keyHeight))
+        bottomKey("符", 0.78f) {
+            symbolMode = !symbolMode
+            refresh()
+        }
+        bottomKey(if (numberMode) "拼音" else "123", 0.78f) {
+            numberMode = !numberMode
+            symbolMode = false
+            refresh()
+        }
+        bottomKey("⌄  拼音", 2.15f) {
+            if (composing.isNotEmpty()) candidateWords().firstOrNull()?.let { commitCandidate(it) }
+            else currentInputConnection?.commitText(" ", 1)
+        }
+        bottomKey("◎", 0.62f) {
+            if (composing.isEmpty()) {
+                traditional = !traditional
+                refresh()
+            } else candidateWords().firstOrNull()?.let { commitCandidate(it) }
+        }
+        sendButton = makeKey(sendLabel(), 0xFF3478F6.toInt(), Color.WHITE, keyRadius)
+        bottom.addView(sendButton, keyLayoutParams(0.95f, keyHeight))
         sendButton.setOnClickListener { onSendKey() }
         root.addView(bottom)
         return root
@@ -94,7 +186,6 @@ class SimpleImeService : InputMethodService() {
         }
 
     private fun onDigitKey(row: Int, column: Int) {
-        // The 1 key opens punctuation; 2-9 build the internal T9 code.
         if (row == 0 && column == 0) {
             symbolMode = true
             refresh()
@@ -110,17 +201,12 @@ class SimpleImeService : InputMethodService() {
         val connection = currentInputConnection ?: return
         when (index) {
             0 -> {
-                if (composing.isNotEmpty()) {
-                    candidateWords().firstOrNull()?.let { commitCandidate(it) }
-                } else {
-                    traditional = !traditional
-                    refresh()
-                }
+                if (composing.isNotEmpty()) candidateWords().firstOrNull()?.let { commitCandidate(it) }
+                else { traditional = !traditional; refresh() }
             }
             1 -> {
-                if (composing.isNotEmpty()) {
-                    candidateWords().firstOrNull()?.let { commitCandidate(it) }
-                } else connection.commitText(" ", 1)
+                if (composing.isNotEmpty()) candidateWords().firstOrNull()?.let { commitCandidate(it) }
+                else connection.commitText(" ", 1)
             }
             2 -> {
                 if (composing.isNotEmpty()) {
@@ -198,19 +284,13 @@ class SimpleImeService : InputMethodService() {
     }
 
     private fun commitCandidate(word: String) {
-        recordSelection(word)
-        currentInputConnection?.commitText(if (traditional) Traditional.convert(word) else word, 1)
+        if (word != " ") recordSelection(word)
+        currentInputConnection?.commitText(if (traditional && word != " ") Traditional.convert(word) else word, 1)
         composing.clear()
         symbolMode = false
         refresh()
     }
 
-
-    /**
-     * Lightweight local adaptive ranking. This first iteration uses the
-     * preceding character; a sentence model will replace it after the input
-     * pipeline and evaluation suite are stable.
-     */
     private fun candidateWords(): List<String> {
         if (composing.isEmpty()) return emptyList()
         val raw = PinyinLexicon.candidates(composing.toString(), importedDictionary)
