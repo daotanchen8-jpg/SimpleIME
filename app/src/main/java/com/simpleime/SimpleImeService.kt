@@ -295,19 +295,22 @@ class SimpleImeService : InputMethodService() {
         if (composing.isEmpty()) return emptyList()
         val raw = PinyinLexicon.candidates(composing.toString(), importedDictionary)
         if (raw.size < 2 || isSensitiveField()) return raw
-        val previous = currentPreviousContext()
+        val contexts = currentPreviousContexts()
         val prefs = getSharedPreferences("ime_learning", MODE_PRIVATE)
         val global = raw.associateWith { prefs.getInt("word:$it", 0) }
         val contextual = raw.associateWith { word ->
-            if (previous.isEmpty()) 0 else prefs.getInt("context:$previous:$word", 0)
+            contexts.sumOf { context ->
+                val weight = if (context.length > 1) 2 else 1
+                prefs.getInt("context:$context:$word", 0) * weight
+            }
         }
         return CandidateRanker.rank(raw, global, contextual)
     }
 
-    private fun currentPreviousContext(): String {
-        if (isSensitiveField()) return ""
+    private fun currentPreviousContexts(): List<String> {
+        if (isSensitiveField()) return emptyList()
         val before = currentInputConnection?.getTextBeforeCursor(32, 0)?.toString().orEmpty()
-        return before.lastOrNull()?.takeUnless { it.isWhitespace() }?.toString().orEmpty()
+        return ContextHistory.keys(before)
     }
 
     private fun isSensitiveField(): Boolean {
@@ -325,12 +328,12 @@ class SimpleImeService : InputMethodService() {
 
     private fun recordSelection(word: String) {
         if (isSensitiveField()) return
-        val previous = currentPreviousContext()
+        val contexts = currentPreviousContexts()
         val prefs = getSharedPreferences("ime_learning", MODE_PRIVATE)
         val editor = prefs.edit()
         editor.putInt("word:$word", (prefs.getInt("word:$word", 0) + 1).coerceAtMost(1_000_000))
-        if (previous.isNotEmpty()) {
-            val key = "context:$previous:$word"
+        contexts.forEach { context ->
+            val key = "context:$context:$word"
             editor.putInt(key, (prefs.getInt(key, 0) + 1).coerceAtMost(1_000_000))
         }
         editor.apply()
