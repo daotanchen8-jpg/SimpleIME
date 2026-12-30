@@ -23,3 +23,15 @@ object CandidateRanker {
         1.25 * ln(1.0 + global.coerceAtLeast(0)) +
             3.0 * ln(1.0 + contextual.coerceAtLeast(0))
 }
+
+/**
+ * Returns the most specific recent context first, followed by a one-character
+ * fallback. Whitespace ends a context so learning does not cross word breaks.
+ */
+object ContextHistory {
+    fun keys(beforeText: String): List<String> {
+        val token = beforeText.takeLastWhile { !it.isWhitespace() }
+        if (token.isEmpty()) return emptyList()
+        return listOf(token.takeLast(2), token.takeLast(1)).distinct()
+    }
+}
