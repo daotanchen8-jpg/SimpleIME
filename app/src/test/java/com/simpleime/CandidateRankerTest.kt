@@ -27,4 +27,15 @@ class CandidateRankerTest {
         )
         assertEquals("中国", ranked.first())
     }
+
+    @Test
+    fun contextHistoryPrefersTwoCharactersAndFallsBackToOne() {
+        assertEquals(listOf("你好", "好"), ContextHistory.keys("早上你好"))
+    }
+
+    @Test
+    fun contextHistoryDoesNotCrossWhitespace() {
+        assertEquals(listOf("你", "你"), ContextHistory.keys("早上好 你").distinct())
+        assertEquals(emptyList<String>(), ContextHistory.keys("你好 "))
+    }
 }
