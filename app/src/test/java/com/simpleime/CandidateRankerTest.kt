@@ -35,7 +35,7 @@ class CandidateRankerTest {
 
     @Test
     fun contextHistoryDoesNotCrossWhitespace() {
-        assertEquals(listOf("你", "你"), ContextHistory.keys("早上好 你").distinct())
+        assertEquals(listOf("你"), ContextHistory.keys("早上好 你"))
         assertEquals(emptyList<String>(), ContextHistory.keys("你好 "))
     }
 }
