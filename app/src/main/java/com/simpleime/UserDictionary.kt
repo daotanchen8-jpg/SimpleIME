@@ -14,6 +14,9 @@ data class DictionaryEntry(
 object UserDictionaryParser {
     /** Accepts UTF-8 TSV and Rime .dict.yaml rows after the YAML ... marker. */
     fun parse(text: String): List<DictionaryEntry> {
+        if (text.lineSequence().firstOrNull { it.isNotBlank() }?.trim() == "# youmo words 1") {
+            return parseYoumoWordPack(text)
+        }
         val parsed = linkedMapOf<String, DictionaryEntry>()
         var inRimeData = false
 
@@ -52,6 +55,39 @@ object UserDictionaryParser {
                 if (word == "词语" || word.equals("word", true) || word == "汉字") return@forEach
                 add(word, columns[1], columns.getOrNull(2))
             }
+        }
+        return parsed.values.sortedByDescending { it.frequency }
+    }
+
+    /**
+     * Reads Youmo's public new-word pack format:
+     * "# youmo words 1", then word, apostrophe-separated pinyin and log10 probability.
+     * Probabilities are converted to a monotonic integer rank for this app's lightweight sorter.
+     */
+    private fun parseYoumoWordPack(text: String): List<DictionaryEntry> {
+        data class Row(val word: String, val pinyin: String, val log10p: Double)
+        val rows = text.lineSequence().drop(1).mapNotNull { raw ->
+            val columns = raw.trim().split(Regex("\\s+"))
+            if (columns.size != 3) return@mapNotNull null
+            val word = columns[0]
+            val pinyin = columns[1].lowercase()
+                .replace("ü", "v").replace("'", "").replace("’", "")
+            val score = columns[2].toDoubleOrNull()
+            if (word.isEmpty() || word.length > 32 || word.any { it.isWhitespace() } ||
+                pinyin.isEmpty() || pinyin.any { it !in 'a'..'z' } ||
+                score == null || !score.isFinite() || score > 0.0
+            ) return@mapNotNull null
+            Row(word, pinyin, score)
+        }.toList()
+        val best = rows.maxOfOrNull { it.log10p } ?: return emptyList()
+        val parsed = linkedMapOf<String, DictionaryEntry>()
+        rows.forEach { row ->
+            val relative = (row.log10p - best).coerceAtLeast(-6.0)
+            val frequency = (1_000_000.0 * Math.pow(10.0, relative)).toInt().coerceAtLeast(1)
+            val entry = DictionaryEntry(row.word, row.pinyin, frequency)
+            val key = "\${entry.word}\u0000\${entry.pinyin}"
+            val previous = parsed[key]
+            if (previous == null || entry.frequency > previous.frequency) parsed[key] = entry
         }
         return parsed.values.sortedByDescending { it.frequency }
     }
