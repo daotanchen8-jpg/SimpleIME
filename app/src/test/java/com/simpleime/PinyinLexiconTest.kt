@@ -38,6 +38,8 @@ class PinyinLexiconTest {
         assertTrue(PinyinLexicon.candidates("").isEmpty())
         assertTrue(PinyinLexicon.candidates("640").isEmpty())
         assertTrue(PinyinLexicon.candidates("64a26").isEmpty())
+        assertTrue(PinyinLexicon.candidates("10").isEmpty())
+        assertTrue(PinyinLexicon.candidates("1").isEmpty())
     }
 
     @Test
