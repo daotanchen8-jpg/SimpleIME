@@ -11,11 +11,11 @@ Privacy-first Android Chinese 9-key Pinyin input method.
 
 ## Dictionary
 - Built-in seed Pinyin lexicon for basic offline input and common phrases.
-- Local UTF-8 tab-separated TXT and Rime `.dict.yaml` dictionary import is available from the app's **词库管理** section.
-- Import format: `word<TAB>pinyin<TAB>frequency`; the frequency column is optional.
+- Local UTF-8 dictionary import is available from the app's **词库管理** section: tab-separated TXT, Rime `.dict.yaml`, Youmo curated lexicon rows, and the Youmo new-word text-pack format.
+- Supported rows include `word<TAB>pinyin<TAB>frequency`, apostrophe-separated readings such as `下一条<TAB>xia'yi'tiao`, and Youmo word-pack rows with a log-probability score.
 - Imported entries are stored in app-private SharedPreferences and are never uploaded.
-- Duplicate word/Pinyin pairs are merged, retaining the higher frequency.
-- SCEL binary import and a substantially expanded bundled general dictionary remain planned.
+- Duplicate word/Pinyin pairs are merged, retaining the higher frequency. Youmo log-probabilities are converted to relative integer ranks for the lightweight candidate sorter.
+- Binary `.youmopack` resource bundles and SCEL binary import are not supported; a substantially expanded bundled general dictionary remains planned.
 
 ## Input and learning
 - Android input-method service and setup activity are present.
