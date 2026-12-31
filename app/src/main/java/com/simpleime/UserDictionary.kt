@@ -19,7 +19,7 @@ object UserDictionaryParser {
 
         fun add(wordValue: String, pinyinValue: String, frequencyValue: String?) {
             val word = wordValue.trim()
-            val pinyin = pinyinValue.trim().lowercase().replace("ü", "v").filterNot { it.isWhitespace() }
+            val pinyin = pinyinValue.trim().lowercase().replace("ü", "v").replace("'", "").replace("’", "").filterNot { it.isWhitespace() }
             if (word.isEmpty() || word.length > 32 || word.any { it.isWhitespace() || it == '\t' }) return
             if (pinyin.isEmpty() || pinyin.any { it !in 'a'..'z' }) return
             val frequency = frequencyValue?.toIntOrNull()?.coerceIn(1, 1_000_000) ?: 1
