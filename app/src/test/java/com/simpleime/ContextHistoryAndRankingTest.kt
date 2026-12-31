@@ -31,6 +31,17 @@ class ContextHistoryAndRankingTest {
     }
 
     @Test
+    fun nineKeyMappingAndPhraseCandidateRemainStable() {
+        assertEquals("64426", PinyinLexicon.toKeypadCode("nihao"))
+        assertEquals(true, PinyinLexicon.candidates("64426").contains("你好"))
+    }
+
+    @Test
+    fun invalidNumericKeysDoNotCreateFakeCandidates() {
+        assertEquals(emptyList<String>(), PinyinLexicon.candidates("10"))
+    }
+
+    @Test
     fun equalScoresPreserveEngineOrder() {
         val candidates = listOf("甲", "乙", "丙")
         assertEquals(candidates, CandidateRanker.rank(candidates, emptyMap(), emptyMap()))
