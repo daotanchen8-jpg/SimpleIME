@@ -40,7 +40,7 @@ class UserDictionaryParserTest {
     @Test
     fun parsesYoumoCuratedLexiconRowsWithApostropheSeparatedPinyin() {
         val entries = UserDictionaryParser.parse(
-            "# word\\treading\\tkind\\tdate\\tnote\\n下一条\\txia'yi'tiao\\tword\\t2026-10-04\\ttwo curators\\n康养\\tkang'yang\\tword\\t2026-10-04\\ttwo curators\\n"
+            "# word\treading\tkind\tdate\tnote\n下一条\txia'yi'tiao\tword\t2026-10-04\ttwo curators\n康养\tkang'yang\tword\t2026-10-04\ttwo curators\n"
         )
         assertEquals(2, entries.size)
         assertEquals("下一条", entries.first().word)
