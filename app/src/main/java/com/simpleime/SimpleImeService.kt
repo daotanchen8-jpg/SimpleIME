@@ -186,11 +186,8 @@ class SimpleImeService : InputMethodService() {
         }
 
     private fun onDigitKey(row: Int, column: Int) {
-        if (row == 0 && column == 0) {
-            symbolMode = true
-            refresh()
-            return
-        }
+        // All nine keys in the 3x3 grid are numeric T9 input.
+        // Symbol mode is entered only through the dedicated bottom-row key.
         symbolMode = false
         val digit = (row * 3 + column + 1).toString()
         composing.append(digit)
