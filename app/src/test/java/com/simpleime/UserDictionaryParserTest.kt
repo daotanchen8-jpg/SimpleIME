@@ -49,6 +49,17 @@ class UserDictionaryParserTest {
     }
 
     @Test
+    fun parsesYoumoWordPackAndPreservesProbabilityOrder() {
+        val entries = UserDictionaryParser.parse(
+            "# youmo words 1\n中国 zhong'guo -2.0\n下一条 xia'yi'tiao -3.0\n"
+        )
+        assertEquals(2, entries.size)
+        assertEquals("中国", entries.first().word)
+        assertEquals("zhongguo", entries.first().pinyin)
+        assertTrue(entries.first().frequency > entries.last().frequency)
+    }
+
+    @Test
     fun acceptsUmlautAsV() {
         assertTrue(UserDictionaryParser.parse("绿\tlv\t5").single().pinyin == "lv")
     }
