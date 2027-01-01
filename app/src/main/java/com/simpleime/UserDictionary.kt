@@ -85,7 +85,7 @@ object UserDictionaryParser {
             val relative = (row.log10p - best).coerceAtLeast(-6.0)
             val frequency = (1_000_000.0 * Math.pow(10.0, relative)).toInt().coerceAtLeast(1)
             val entry = DictionaryEntry(row.word, row.pinyin, frequency)
-            val key = "\${entry.word}\u0000\${entry.pinyin}"
+            val key = "${entry.word}\u0000${entry.pinyin}"
             val previous = parsed[key]
             if (previous == null || entry.frequency > previous.frequency) parsed[key] = entry
         }
