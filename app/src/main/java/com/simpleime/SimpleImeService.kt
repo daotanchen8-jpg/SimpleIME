@@ -190,6 +190,13 @@ class SimpleImeService : InputMethodService() {
         // Symbol mode is entered only through the dedicated bottom-row key.
         symbolMode = false
         val digit = (row * 3 + column + 1).toString()
+        if (digit == "1") {
+            if (composing.isEmpty()) {
+                symbolMode = true
+                refresh()
+            }
+            return
+        }
         composing.append(digit)
         refresh()
     }
