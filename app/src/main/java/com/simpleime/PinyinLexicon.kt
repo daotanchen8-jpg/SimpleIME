@@ -195,6 +195,9 @@ object PinyinLexicon {
         if (sequence.isEmpty() || sequence.any { it !in '2'..'9' }) return emptyList()
 
         val exact = entries[sequence].orEmpty()
+        val importedByCode = importedEntries
+            .groupBy { it.keypadCode }
+            .mapValues { (_, values) -> values.sortedByDescending { it.frequency }.map { it.word }.distinct() }
         val memo = mutableMapOf<Int, List<String>>()
 
         fun segment(offset: Int): List<String> {
@@ -202,14 +205,18 @@ object PinyinLexicon {
             memo[offset]?.let { return it }
 
             val results = mutableListOf<String>()
-            for (end in offset + 1..minOf(sequence.length, offset + 6)) {
+            // Prefer longer dictionary chunks so imported multi-character words
+            // can combine with following syllables instead of matching only alone.
+            for (end in minOf(sequence.length, offset + 12) downTo offset + 1) {
                 val code = sequence.substring(offset, end)
-                val chars = syllableEntries[code].orEmpty()
-                if (chars.isEmpty()) continue
+                val chunks = (importedByCode[code].orEmpty() +
+                    phraseEntries[code].orEmpty() +
+                    syllableEntries[code].orEmpty()).distinct()
+                if (chunks.isEmpty()) continue
                 val tails = segment(end)
-                for (charCandidate in chars) {
+                for (chunk in chunks) {
                     for (tail in tails) {
-                        results.add(charCandidate + tail)
+                        results.add(chunk + tail)
                         if (results.size >= 40) break
                     }
                     if (results.size >= 40) break
@@ -219,11 +226,7 @@ object PinyinLexicon {
             return results.distinct().also { memo[offset] = it }
         }
 
-        val imported = importedEntries.asSequence()
-            .filter { it.keypadCode == sequence }
-            .sortedByDescending { it.frequency }
-            .map { it.word }
-            .toList()
+        val imported = importedByCode[sequence].orEmpty()
         val phraseExact = phraseEntries[sequence].orEmpty()
         return (imported + phraseExact + exact + segment(0)).distinct().take(40)
     }
