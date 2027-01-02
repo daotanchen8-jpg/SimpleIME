@@ -40,6 +40,8 @@ class PinyinLexiconTest {
         val imported = listOf(DictionaryEntry("咖啡", "kafei", 50))
 
         assertTrue(PinyinLexicon.candidates(code, imported).contains("咖啡机"))
+        val index = PinyinLexicon.index(imported)
+        assertTrue(PinyinLexicon.candidates(code, index).contains("咖啡机"))
     }
 
     @Test
