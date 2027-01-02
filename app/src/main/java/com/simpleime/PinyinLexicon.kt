@@ -195,7 +195,15 @@ object PinyinLexicon {
         if (sequence.isEmpty() || sequence.any { it !in '2'..'9' }) return emptyList()
 
         val exact = entries[sequence].orEmpty()
-        val importedByCode = importedEntries
+        val relevantCodes = buildSet {
+            for (start in sequence.indices) {
+                for (end in start + 1..minOf(sequence.length, start + 12)) {
+                    add(sequence.substring(start, end))
+                }
+            }
+        }
+        val importedByCode = importedEntries.asSequence()
+            .filter { it.keypadCode in relevantCodes }
             .groupBy { it.keypadCode }
             .mapValues { (_, values) -> values.sortedByDescending { it.frequency }.map { it.word }.distinct() }
         val memo = mutableMapOf<Int, List<String>>()
