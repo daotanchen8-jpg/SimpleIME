@@ -17,7 +17,7 @@ class SimpleImeService : InputMethodService() {
     private var traditional = false
     private var symbolMode = false
     private var numberMode = false
-    private var importedDictionary: List<DictionaryEntry> = emptyList()
+    private var candidateIndex = PinyinLexicon.index(emptyList())
 
     private fun setting(key: String, default: Int): Int =
         getSharedPreferences("ime_settings", MODE_PRIVATE).getInt(key, default)
@@ -290,7 +290,7 @@ class SimpleImeService : InputMethodService() {
 
     private fun candidateWords(): List<String> {
         if (composing.isEmpty()) return emptyList()
-        val raw = PinyinLexicon.candidates(composing.toString(), importedDictionary)
+        val raw = PinyinLexicon.candidates(composing.toString(), candidateIndex)
         if (raw.size < 2 || isSensitiveField()) return raw
         val contexts = currentPreviousContexts()
         val prefs = getSharedPreferences("ime_learning", MODE_PRIVATE)
@@ -340,7 +340,7 @@ class SimpleImeService : InputMethodService() {
         super.onStartInput(attribute, restarting)
         composing.clear()
         symbolMode = false
-        importedDictionary = UserDictionaryStore(this).all()
+        candidateIndex = PinyinLexicon.index(UserDictionaryStore(this).all())
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
