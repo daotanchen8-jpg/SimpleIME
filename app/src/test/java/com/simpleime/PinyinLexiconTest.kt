@@ -33,6 +33,15 @@ class PinyinLexiconTest {
         assertTrue(PinyinLexicon.candidates("7487832").contains("输入法"))
     }
 
+
+    @Test
+    fun composesImportedMultiCharacterWordWithFollowingSyllable() {
+        val code = PinyinLexicon.toKeypadCode("kafeiji")
+        val imported = listOf(DictionaryEntry("咖啡", "kafei", 50))
+
+        assertTrue(PinyinLexicon.candidates(code, imported).contains("咖啡机"))
+    }
+
     @Test
     fun rejectsEmptyAndInvalidInput() {
         assertTrue(PinyinLexicon.candidates("").isEmpty())
