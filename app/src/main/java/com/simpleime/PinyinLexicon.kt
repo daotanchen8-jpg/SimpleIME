@@ -187,25 +187,27 @@ object PinyinLexicon {
 
     fun toKeypadCode(pinyin: String): String = pinyin.lowercase().mapNotNull { keypad[it] }.joinToString("")
 
-    /**
-     * Exact phrase matches rank first. Then use a bounded syllable segmentation
-     * pass to compose multi-character candidates from the same numeric sequence.
-     */
-    fun candidates(sequence: String, importedEntries: List<DictionaryEntry> = emptyList()): List<String> {
+    /** Immutable imported-word index, built once when the dictionary is loaded. */
+    class CandidateIndex internal constructor(entries: List<DictionaryEntry>) {
+        internal val byCode: Map<String, List<String>> = entries.asSequence()
+            .filter { it.keypadCode.isNotEmpty() }
+            .groupBy { it.keypadCode }
+            .mapValues { (_, values) ->
+                values.sortedByDescending { it.frequency }.map { it.word }.distinct()
+            }
+    }
+
+    fun index(importedEntries: List<DictionaryEntry>): CandidateIndex = CandidateIndex(importedEntries)
+
+    /** Exact phrase matches rank first, followed by bounded T9 segmentation. */
+    fun candidates(sequence: String, importedEntries: List<DictionaryEntry> = emptyList()): List<String> =
+        candidates(sequence, index(importedEntries))
+
+    fun candidates(sequence: String, importedIndex: CandidateIndex): List<String> {
         if (sequence.isEmpty() || sequence.any { it !in '2'..'9' }) return emptyList()
 
         val exact = entries[sequence].orEmpty()
-        val relevantCodes = buildSet {
-            for (start in sequence.indices) {
-                for (end in start + 1..minOf(sequence.length, start + 12)) {
-                    add(sequence.substring(start, end))
-                }
-            }
-        }
-        val importedByCode = importedEntries.asSequence()
-            .filter { it.keypadCode in relevantCodes }
-            .groupBy { it.keypadCode }
-            .mapValues { (_, values) -> values.sortedByDescending { it.frequency }.map { it.word }.distinct() }
+        val importedByCode = importedIndex.byCode
         val memo = mutableMapOf<Int, List<String>>()
 
         fun segment(offset: Int): List<String> {
@@ -213,17 +215,13 @@ object PinyinLexicon {
             memo[offset]?.let { return it }
 
             val results = mutableListOf<String>()
-            // Prefer longer dictionary chunks so imported multi-character words
-            // can combine with following syllables instead of matching only alone.
             for (end in minOf(sequence.length, offset + 12) downTo offset + 1) {
                 val code = sequence.substring(offset, end)
                 val chunks = (importedByCode[code].orEmpty() +
-                    phraseEntries[code].orEmpty() +
-                    syllableEntries[code].orEmpty()).distinct()
+                    phraseEntries[code].orEmpty() + syllableEntries[code].orEmpty()).distinct()
                 if (chunks.isEmpty()) continue
-                val tails = segment(end)
                 for (chunk in chunks) {
-                    for (tail in tails) {
+                    for (tail in segment(end)) {
                         results.add(chunk + tail)
                         if (results.size >= 40) break
                     }
@@ -234,9 +232,8 @@ object PinyinLexicon {
             return results.distinct().also { memo[offset] = it }
         }
 
-        val imported = importedByCode[sequence].orEmpty()
-        val phraseExact = phraseEntries[sequence].orEmpty()
-        return (imported + phraseExact + exact + segment(0)).distinct().take(40)
+        return (importedByCode[sequence].orEmpty() + phraseEntries[sequence].orEmpty() +
+            exact + segment(0)).distinct().take(40)
     }
 }
 
